@@ -235,7 +235,9 @@ def tokenize_dataset(
     logger.info(f"Tokenizing {split_name} split ({len(dataset)} examples)...")
     raw_text = config.mode == "text"
     # A worker can produce no rows in its first batch, or in its whole shard.
-    features = Features({"input_ids": List(Value("int32")), "attention_mask": List(Value("int8"))}) if raw_text else None
+    features = (
+        Features({"input_ids": List(Value("int32")), "attention_mask": List(Value("int8"))}) if raw_text else None
+    )
     tokenized = coordinated_map(
         dataset,
         _tokenization_map(config, tokenizer, eos_token_ids),
