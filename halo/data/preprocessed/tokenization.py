@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 import torch
-from datasets import Dataset, Features
+from datasets import Dataset, Features, List, Value
 from jinja2 import TemplateError
 from PIL import UnidentifiedImageError
 from PIL.Image import DecompressionBombError
@@ -24,9 +24,9 @@ from halo.data.completion_spans import (
 from halo.data.conversation import TEMPLATE_COLUMN_KNOBS, reject_unsupported_media_parts, resolve_json_value
 from halo.data.pipeline.coordinated_map import coordinated_filter, coordinated_map, resolve_map_num_proc
 from halo.data.pipeline.rejected_rows import is_valid_example, report_rejected_rows
-from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_row_processor, text_render_kwargs
+from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_batch_processor, text_render_kwargs
 from halo.data.pipeline.vlm_rows import build_vlm_history
-from halo.data.preprocessed.metadata import PreprocessingConfig
+from halo.data.preprocessed.metadata import PreprocessingConfig, is_chat_bake
 from halo.data.turn_markers import resolve_eos_token_ids, tokenize_response_template
 from halo.data.vlm_render import (
     VLM_GRID_COLUMNS,
@@ -109,18 +109,19 @@ def _drop_rejected_rows(
     config: PreprocessingConfig,
     split_name: str,
     *,
+    original_len: int,
     stage: str,
     cause: str,
     context: str,
 ) -> Dataset:
     """Refuses a split that lost every row: a config error, and ``cause`` names the ones that apply to ``stage``."""
-    original_len = len(tokenized)
-    tokenized = coordinated_filter(
-        tokenized,
-        is_valid_example,
-        desc=f"filtering {split_name}",
-        num_proc=resolve_map_num_proc(config.num_proc),
-    )
+    if is_chat_bake(config.mode, config.is_vlm):
+        tokenized = coordinated_filter(
+            tokenized,
+            is_valid_example,
+            desc=f"filtering {split_name}",
+            num_proc=resolve_map_num_proc(config.num_proc),
+        )
     filtered_len = len(tokenized)
 
     if original_len > 0 and filtered_len == 0:
@@ -153,12 +154,12 @@ def _reject_fully_masked_labels(tokenized: Dataset, split_name: str) -> None:
         )
 
 
-def _row_processor(
+def _tokenization_map(
     config: PreprocessingConfig, tokenizer: PreTrainedTokenizer, eos_token_ids: frozenset[int] | None
 ) -> Callable:
     """A packed raw-text artifact leaves the overflow to the strategy."""
     if config.mode == "text":
-        return build_text_row_processor(
+        return build_text_batch_processor(
             tokenizer=tokenizer,
             max_length=config.max_length,
             text_field=config.text_field,
@@ -232,9 +233,14 @@ def tokenize_dataset(
         eos_token_ids = resolve_label_eos_token_ids(config, tokenizer)
 
     logger.info(f"Tokenizing {split_name} split ({len(dataset)} examples)...")
+    raw_text = config.mode == "text"
+    # A worker can produce no rows in its first batch, or in its whole shard.
+    features = Features({"input_ids": List(Value("int32")), "attention_mask": List(Value("int8"))}) if raw_text else None
     tokenized = coordinated_map(
         dataset,
-        _row_processor(config, tokenizer, eos_token_ids),
+        _tokenization_map(config, tokenizer, eos_token_ids),
+        batched=raw_text,
+        features=features,
         desc=f"tokenizing {split_name}",
         num_proc=resolve_map_num_proc(config.num_proc),
         # Every source column goes, as at runtime: a source `labels` column would otherwise be baked as targets.
@@ -244,6 +250,7 @@ def tokenize_dataset(
         tokenized,
         config,
         split_name,
+        original_len=len(dataset),
         stage="tokenization",
         cause=(
             "a wrong field name (check conversation_field / text_field) or an "
@@ -439,6 +446,7 @@ def tokenize_vlm_dataset(
         tokenized,
         config,
         split_name,
+        original_len=len(dataset),
         stage="VLM tokenization",
         cause=(
             "a wrong field name (check conversation_field), a processor that cannot render the "

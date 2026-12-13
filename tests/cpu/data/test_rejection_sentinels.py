@@ -222,8 +222,7 @@ def test_map_and_filter_survives_all_rejected_writer_batch():
 
 
 def test_tokenize_dataset_text_mode_survives_all_rejected_writer_batch():
-    """The same writer-batch shape through the preprocessing text path, where build_text_row_processor rejects empty
-    documents."""
+    """An empty first batch must leave the later text rows writable."""
     dataset = Dataset.from_dict({"text": [""] * _NUM_REJECTED + ["a few real words here"] * _NUM_VALID})
     config = PreprocessingConfig(model_name_or_path="fake/model", mode="text", max_length=16, num_proc=2)
 
@@ -232,6 +231,22 @@ def test_tokenize_dataset_text_mode_survives_all_rejected_writer_batch():
     assert len(tokenized) == _NUM_VALID
     for row in tokenized.select(range(0, len(tokenized), 100)):
         assert row["input_ids"] and all(row["attention_mask"])
+
+
+def test_raw_text_keeps_order_and_eos_across_an_empty_shard():
+    dataset = Dataset.from_dict({"body": ["", None, "", "", "one two three four", " ", "", "last"], "labels": [9] * 8})
+    config = PreprocessingConfig(
+        model_name_or_path="fake/model", mode="text", text_field="body", max_length=3, num_proc=2
+    )
+    tokenizer = _WordTokenizer()
+
+    truncated = tokenize_dataset(dataset, tokenizer, config)
+    assert truncated[:] == {"input_ids": [[2, 3, 7], [7], [2, 7]], "attention_mask": [[1, 1, 1], [1], [1, 1]]}
+
+    config.pack_sequences = True
+    config.append_eos = False
+    packed = tokenize_dataset(dataset, tokenizer, config)
+    assert packed[:] == {"input_ids": [[2, 3, 4, 5], [2]], "attention_mask": [[1, 1, 1, 1], [1]]}
 
 
 def test_tokenize_dataset_all_rejected_still_fails_loud():
