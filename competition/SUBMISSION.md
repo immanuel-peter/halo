@@ -11,7 +11,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Reference row: inkling2-small-tokenization-cpu16 (shared raw-text tokenizer)
 - Best-use tracks: none
 - Team lead: @immanuel-peter
-- Planned public branch: work
+- Public branch: [work](https://github.com/immanuel-peter/halo/tree/work)
 
 ## What changed and why
 
@@ -19,8 +19,9 @@ Halo used to write every raw document to Arrow and then read the IDs and masks b
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+The kit scored **1.000×**. Across three interleaved repeats per side, the median rose from 6,382,449.7 to 8,010,725.1 tokens/s on the whole FineWeb-Edu sample, the only measured point. The difference fell within the kit's noise margin. Median launch time fell from 30.3 to 26.9 seconds. All reference checks passed.
+
+The separate Varloop check matched the ordered IDs and attention masks from the Inkling tokenizer on both commits. See the [records](artifacts/) and [writeup](https://huggingface.co/spaces/immanuelpeter/halo-varloop-tokenization).
 
 ## How to reproduce
 
@@ -28,7 +29,7 @@ count, model, sequence length, batch size, seed, repeats. Then one line per meas
 python scripts/benchmarks/reference/compare.py measure inkling2-small-tokenization-cpu16
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Run inside the Halo 1.3.0 Blackwell image with 16 available CPUs. The RTX 6000 PRO stayed idle. Each clean checkout took 55 seconds with empty caches. Run `python -m competition.verify_varloop` for the additional tokenizer check.
 
 ## What it builds on
 
@@ -39,7 +40,5 @@ python scripts/benchmarks/reference/compare.py measure inkling2-small-tokenizati
 The change applies to offline raw text. Chat and vision preprocessing still use the separate filter. This benchmark measures no model forward or training step.
 
 ## Acknowledgment
-
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
 
 - Rules read and accepted by: @immanuel-peter, 2026-12-13

@@ -1,0 +1,21 @@
+{
+  "text_sha256": "387c4828c71b4461d730216b73216f3bd748445a3dada02bd49e5a1d554933c5",
+  "models": {
+    "thinkingmachines/Inkling-2-Small": {
+      "revision": "885d78bfca61a7e9a498e33cfa7ad35850533b8c",
+      "tokenizer_sha256": "75ee1c960924a2b63bd7999344c715ebb58fbb596ccea66e7bb7a21844e5bd00",
+      "ids_sha256": "845dd38663fc8aeba57005ba18a37f95ccd30f7735988b4801a3b18c488517fd",
+      "ids_and_masks_sha256": "b150e31410673bcfc3cf529a9c64271820631f89a98306584b860ed99e34e2ca",
+      "rows": 100000,
+      "tokens": 110427680
+    },
+    "thinkingmachines/TML-d24-varloop-research": {
+      "revision": "422ff4f8301c1e26ffbc3ec999a16f4bb450e78c",
+      "tokenizer_sha256": "75ee1c960924a2b63bd7999344c715ebb58fbb596ccea66e7bb7a21844e5bd00",
+      "ids_sha256": "845dd38663fc8aeba57005ba18a37f95ccd30f7735988b4801a3b18c488517fd",
+      "ids_and_masks_sha256": "b150e31410673bcfc3cf529a9c64271820631f89a98306584b860ed99e34e2ca",
+      "rows": 100000,
+      "tokens": 110427680
+    }
+  }
+}
